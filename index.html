@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>安伴 健康陪伴</title>
+<meta name="claude:search" content="安伴是給社區長輩的健康陪伴 App 原型：今日任務時間軸、用藥打卡與藥量庫存提醒、依 722 原則記錄早晚血壓並自動平均分級、七天血壓趨勢與就醫報告、健康日記、家人照護圈報平安，以及緊急醫療卡。外觀是一支白底鈷藍色的手機 App，大字體、底部五個分頁。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 冷靜、可信賴的醫療產品口吻；句子短，用長輩聽得懂的字
+   IDEA: 醫院發的「慢性病連續處方箋＋血壓手冊」，變成每天一頁的待辦清單
+   PICTURE: App 本身：今日進度圓環、時間軸、七天血壓趨勢圖
+   COLOUR and TYPE: 白底、鈷藍 #2346d8 主色、橘 #ff7a45 強調、狀態色一律配文字；Noto Sans TC 內文，Figtree 數字
+   LAYOUT: 手機單欄；寬螢幕時置中成手機外框，底部五分頁 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1320);--soft:light-dark(#f2f4fb,#181d2e);--ink:light-dark(#121624,#eef1fa);--mute:light-dark(#5a6178,#a5acc2);--line:light-dark(#e1e5f0,#2a3148);--pri:#2346d8;--priSoft:light-dark(#e8edff,#1d2753);--acc:#ff7a45;--ok:#1f8a4c;--warn:#c27c00;--bad:#d2322d;--back:light-dark(#dfe4f3,#070a12);--fs:18px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{font-size:var(--fs)}
+body{margin:0;background:var(--back);color:var(--ink);font:1rem/1.55 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.2;font-weight:700}
+.num{font-family:Figtree,"Noto Sans TC",sans-serif;font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:14px;min-height:48px;background:none}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#app{position:relative;display:flex;flex-direction:column;height:100dvh;max-width:480px;margin:0 auto;background:var(--bg);overflow:hidden}
+@media(min-width:700px){#app{height:min(920px,calc(100dvh - 40px));margin:20px auto;border-radius:36px;border:10px solid #121624;box-shadow:0 30px 60px -20px rgba(18,22,36,.45)}}
+.hdr{display:flex;align-items:center;gap:10px;padding:14px 18px 10px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;flex:1}
+.brand b{font-size:1.25rem}
+.brand small{display:block;color:var(--mute);font-size:.72rem;line-height:1.2}
+.sos{background:var(--bad);color:#fff;font-weight:700;padding:0 14px;font-size:.85rem;display:flex;align-items:center;gap:6px}
+.ico{width:44px;height:44px;display:grid;place-items:center;border-radius:12px;background:var(--soft);min-height:44px}
+.ico svg,.sos svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+main{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:16px 16px 28px}
+.view{display:none}.view.on{display:block;animation:fade .2s ease}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:20px;padding:16px;margin-bottom:14px}
+.card.soft{background:var(--soft);border-color:transparent}
+.card h2{font-size:1.1rem;margin-bottom:10px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.card h2 span{font-size:.75rem;color:var(--mute);font-weight:500}
+.mute{color:var(--mute);font-size:.8rem}
+.btn{background:var(--pri);color:#fff;font-weight:700;padding:0 18px;min-height:52px;width:100%;font-size:1rem}
+.btn2{background:var(--priSoft);color:var(--pri);font-weight:700;padding:0 14px}
+:root[data-theme=dark] .btn2{color:#aebdff}
+.tag{display:inline-flex;align-items:center;gap:4px;font-size:.75rem;font-weight:700;padding:2px 10px;border-radius:99px;white-space:nowrap}
+.sample{font-size:.7rem;color:var(--mute);text-align:center;margin:4px 0 0}
+</style>
+
+<div id="app">
+<header class="hdr">
+  <div class="brand">
+    <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#2346d8"/><path d="M20 30s-9-5.4-9-12.2A5 5 0 0 1 20 15a5 5 0 0 1 9 2.8C29 24.6 20 30 20 30z" fill="#fff"/><path d="M14 21h3.5l1.8-3 2.4 5.5 1.6-2.5H26" stroke="#2346d8" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><b>安伴</b><small id="hdrDate"></small></div>
+  </div>
+  <button class="sos" id="sosBtn" aria-label="開啟緊急醫療卡"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M12 9v6M9 12h6"/></svg>醫療卡</button>
+  <button class="ico" id="setBtn" aria-label="設定"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</header>
+
+<main id="main">
+
+<style>
+.hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center}
+.ring{width:112px;height:112px;position:relative}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .c{position:absolute;inset:0;display:grid;place-items:center;text-align:center;line-height:1.1}
+.ring .c b{font-size:1.7rem}
+.hero h1{font-size:1.35rem;margin-bottom:4px}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.kpi{background:var(--bg);border-radius:14px;padding:10px 12px}
+.kpi b{display:block;font-size:1.35rem;line-height:1.2}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{display:grid;grid-template-columns:3.4em minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--line);align-items:start}
+.tl li:last-child{border-bottom:0}
+.tl .t{font-weight:700;font-size:1.05rem;padding-top:2px}
+.tl .n{font-weight:700}
+.tl .d{font-size:.8rem;color:var(--mute)}
+.acts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.acts button{flex:1 1 auto;padding:0 12px;font-size:.9rem;font-weight:700}
+.go{background:var(--pri);color:#fff}
+.later{background:var(--soft)}
+.state{display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap}
+.undo{min-height:36px;font-size:.8rem;color:var(--pri);text-decoration:underline;padding:0 4px}
+:root[data-theme=dark] .undo{color:#aebdff}
+</style>
+
+<section class="view on" id="v-today" aria-label="今日">
+  <div class="card soft">
+    <div class="hero">
+      <div class="ring" id="ring"></div>
+      <div><h1 id="greet">早安</h1><p class="mute" id="greetSub" style="margin:0"></p></div>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><span class="mute">近 7 天服藥率</span><b class="num" id="kAdh">—</b></div>
+      <div class="kpi"><span class="mute">7 天血壓平均</span><b class="num" id="kBp">—</b></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>今天要做的事 <span id="tlCount"></span></h2>
+    <ul class="tl" id="timeline"></ul>
+  </div>
+  <p class="sample">畫面中的藥物與過去紀錄為示範資料</p>
+</section>
+
+<style>
+.med{padding:14px 0;border-bottom:1px solid var(--line)}
+.med:last-child{border-bottom:0}
+.medTop{display:flex;gap:12px;align-items:flex-start}
+.pill{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;flex:none}
+.pill svg{width:24px;height:24px}
+.medTop .n{font-weight:700;font-size:1.05rem}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{font-size:.8rem;padding:2px 10px;border-radius:99px;background:var(--soft);white-space:nowrap}
+.stock{margin-top:10px}
+.bar{height:10px;border-radius:99px;background:var(--soft);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px}
+.stockRow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;font-size:.85rem;flex-wrap:wrap}
+.medBtns{display:flex;gap:8px;margin-top:10px}
+.medBtns button{flex:1;font-size:.85rem;min-height:44px}
+.medBtns .x{flex:0 0 auto;padding:0 14px;background:var(--soft)}
+label{display:block;font-weight:700;font-size:.9rem;margin:12px 0 6px}
+input,select,textarea{width:100%;min-height:52px;border:1.5px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--bg);font-size:max(16px,1rem)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tsel{display:flex;flex-wrap:wrap;gap:8px}
+.tsel button{min-height:44px;padding:0 12px;border:1.5px solid var(--line);font-size:.9rem}
+.tsel button[aria-pressed=true]{background:var(--pri);color:#fff;border-color:var(--pri)}
+.msg{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--priSoft);font-size:.9rem;font-weight:500;display:none}
+.msg.on{display:block}
+</style>
+
+<section class="view" id="v-meds" aria-label="用藥">
+  <div class="card">
+    <h2>我的用藥 <span>依醫師處方</span></h2>
+    <div id="medList"></div>
+  </div>
+  <div class="card soft">
+    <h2 id="mfTitle">新增藥物</h2>
+    <form id="medForm" autocomplete="off">
+      <label for="fName">藥名</label><input id="fName" placeholder="例如：鈣片 600mg" required>
+      <div class="grid2">
+        <div><label for="fDose">每次劑量</label><select id="fDose"><option value="1">1 顆</option><option value="0.5">半顆</option><option value="2">2 顆</option></select></div>
+        <div><label for="fWhen">服用方式</label><select id="fWhen"><option>飯後</option><option>飯前</option><option>睡前</option><option>空腹</option></select></div>
+      </div>
+      <label>服藥時間（可多選）</label>
+      <div class="tsel" id="fTimes"></div>
+      <label for="fStock">目前剩幾顆</label><input id="fStock" type="number" inputmode="numeric" min="0" max="999" value="30">
+      <button class="btn" style="margin-top:14px">儲存藥物</button>
+      <div class="msg" id="medMsg" role="status"></div>
+    </form>
+  </div>
+</section>
+
+<style>
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--soft);border-radius:14px;padding:4px;gap:4px}
+.seg button{min-height:44px;font-weight:700}
+.seg button[aria-pressed=true]{background:var(--bg);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.rd{display:grid;grid-template-columns:3.6em repeat(3,minmax(0,1fr));gap:8px;align-items:end;margin-top:12px}
+.rd .lb{font-weight:700;font-size:.85rem;padding-bottom:14px}
+.rd label{margin:0 0 4px;font-size:.75rem;font-weight:500;color:var(--mute)}
+.rd input{text-align:center;padding:8px 4px}
+.res{display:none;margin-top:14px;border-radius:16px;padding:14px;border:2px solid}
+.res.on{display:block}
+.res .big{font-size:2rem;font-weight:800;line-height:1.1}
+.dots{display:grid;grid-template-columns:3em repeat(7,minmax(0,1fr));gap:6px;align-items:center;font-size:.75rem;text-align:center}
+.dot{height:22px;border-radius:7px;background:var(--soft)}
+.dot.y{background:var(--pri)}
+.fig{position:relative;height:220px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.leg{display:flex;gap:14px;flex-wrap:wrap;font-size:.75rem;color:var(--mute);margin-top:6px}
+.leg i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:4px;border-radius:2px}
+.scale{display:grid;gap:4px;font-size:.78rem;margin-top:8px}
+.scale div{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:8px}
+</style>
+
+<section class="view" id="v-bp" aria-label="血壓">
+  <div class="card">
+    <h2>量血壓 <span>722 原則：每次量兩遍取平均</span></h2>
+    <div class="seg" role="group" aria-label="量測時段">
+      <button id="slotAm" aria-pressed="true">早上起床後</button>
+      <button id="slotPm" aria-pressed="false">晚上睡覺前</button>
+    </div>
+    <form id="bpForm" autocomplete="off">
+      <div class="rd"><span class="lb">第 1 次</span>
+        <div><label for="s1">收縮壓（高）</label><input id="s1" class="num" type="number" inputmode="numeric" min="60" max="260" required></div>
+        <div><label for="d1">舒張壓（低）</label><input id="d1" class="num" type="number" inputmode="numeric" min="30" max="160" required></div>
+        <div><label for="p1">心跳</label><input id="p1" class="num" type="number" inputmode="numeric" min="30" max="200"></div>
+      </div>
+      <div class="rd"><span class="lb">第 2 次</span>
+        <div><label for="s2">收縮壓（高）</label><input id="s2" class="num" type="number" inputmode="numeric" min="60" max="260"></div>
+        <div><label for="d2">舒張壓（低）</label><input id="d2" class="num" type="number" inputmode="numeric" min="30" max="160"></div>
+        <div><label for="p2">心跳</label><input id="p2" class="num" type="number" inputmode="numeric" min="30" max="200"></div>
+      </div>
+      <p class="mute" style="margin:8px 0 0">兩次間隔 1 分鐘。只量一次也可以儲存。</p>
+      <button class="btn" style="margin-top:12px">儲存並計算平均</button>
+    </form>
+    <div class="res" id="bpRes" role="status"></div>
+  </div>
+  <div class="card">
+    <h2>本週 722 進度 <span id="d722"></span></h2>
+    <div class="dots" id="dots"></div>
+  </div>
+  <div class="card">
+    <h2>7 天趨勢 <span>每天平均</span></h2>
+    <div class="fig"><svg id="chart" role="img" aria-label="近七天血壓趨勢圖"></svg></div>
+    <div class="leg"><span><i style="background:#2346d8"></i>收縮壓</span><span><i style="background:#ff7a45"></i>舒張壓</span><span><i style="background:repeating-linear-gradient(90deg,#d2322d 0 4px,transparent 4px 7px)"></i>130/80 參考線</span></div>
+    <button class="btn2" id="repBtn" style="width:100%;margin-top:14px">產生就醫報告（看診時給醫師看）</button>
+  </div>
+  <div class="card soft">
+    <h2>顏色代表什麼</h2>
+    <div class="scale" id="scale"></div>
+    <p class="mute" style="margin:10px 0 0">分級參考 2022 台灣高血壓指引（居家血壓 130/80 以上為高血壓），僅供自我管理，不能取代醫師診斷。</p>
+  </div>
+</section>
+
+<style>
+.moods{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.mood{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0;border:1.5px solid var(--line);font-size:.75rem;min-height:76px}
+.mood svg{width:36px;height:36px}
+.mood[aria-pressed=true]{border-color:var(--pri);background:var(--priSoft)}
+.syms{display:flex;flex-wrap:wrap;gap:8px}
+.syms button{border:1.5px solid var(--line);padding:0 14px;font-size:.9rem;min-height:44px}
+.syms button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.water{display:flex;align-items:center;gap:12px}
+.water .num{font-size:2rem;font-weight:800;min-width:2.2em;text-align:center}
+.water button{width:56px;height:56px;font-size:1.6rem;font-weight:700;background:var(--soft)}
+.wbar{flex:1}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;text-align:center;font-size:.72rem}
+.week span{display:block;height:34px;border-radius:10px;margin-bottom:4px}
+</style>
+
+<section class="view" id="v-diary" aria-label="日記">
+  <div class="card">
+    <h2>今天心情 <span>點一下就記錄</span></h2>
+    <div class="moods" id="moods"></div>
+  </div>
+  <div class="card">
+    <h2>身體有沒有不舒服 <span>可複選</span></h2>
+    <div class="syms" id="syms"></div>
+    <p class="mute" id="symTip" style="margin:10px 0 0"></p>
+  </div>
+  <div class="card">
+    <h2>喝水 <span>目標 8 杯（每杯 240c.c.）</span></h2>
+    <div class="water">
+      <button id="wMinus" aria-label="少一杯">−</button>
+      <span class="num" id="wNum">0</span>
+      <div class="wbar"><div class="bar"><i id="wBar" style="background:#3b82f6;width:0"></i></div></div>
+      <button id="wPlus" aria-label="多一杯" style="background:var(--pri);color:#fff">＋</button>
+    </div>
+  </div>
+  <div class="card soft">
+    <h2>這一週</h2>
+    <div class="week" id="week"></div>
+  </div>
+</section>
+
+<style>
+.alert{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:.9rem}
+.alert:last-child{border-bottom:0}
+.alert i{flex:none;width:10px;height:10px;border-radius:50%;margin-top:8px}
+.out{white-space:pre-wrap;background:var(--soft);border-radius:14px;padding:14px;margin:12px 0;font-size:.95rem}
+.ppl{display:grid;gap:10px}
+.p{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center}
+.av{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff}
+.p a{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 16px;border-radius:14px;background:var(--ok);color:#fff;text-decoration:none;font-weight:700;font-size:.9rem;white-space:nowrap}
+.p .ph{font-size:.8rem;color:var(--mute)}
+</style>
+
+<section class="view" id="v-family" aria-label="家人">
+  <div class="card">
+    <h2>家人會收到的提醒 <span>照護圈</span></h2>
+    <div id="alerts"></div>
+  </div>
+  <div class="card">
+    <h2>報平安</h2>
+    <p class="mute" style="margin:0">自動整理今天的用藥、血壓和心情，複製後貼到 LINE。</p>
+    <button class="btn" id="mkMsg" style="margin-top:12px">產生今日報平安訊息</button>
+    <div class="out" id="out" hidden></div>
+    <button class="btn2" id="cpMsg" hidden style="width:100%">複製訊息</button>
+    <p class="mute" id="cpTip" aria-live="polite"></p>
+  </div>
+  <div class="card">
+    <h2>聯絡人</h2>
+    <div class="ppl" id="ppl"></div>
+    <p class="mute" style="margin:10px 0 0">若按「撥打」沒反應，請照號碼用手機撥。</p>
+  </div>
+</section>
+
+</main>
+
+<style>
+nav.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid var(--line);background:var(--bg);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+nav.tabs button{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:60px;font-size:.72rem;font-weight:700;color:var(--mute)}
+nav.tabs svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav.tabs button[aria-current=page]{color:var(--pri);background:var(--priSoft)}
+:root[data-theme=dark] nav.tabs button[aria-current=page]{color:#aebdff}
+</style>
+<nav class="tabs" aria-label="主選單">
+  <button data-go="today" aria-current="page"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4M8 14l2.5 2.5L16 12"/></svg>今日</button>
+  <button data-go="meds"><svg viewBox="0 0 24 24"><rect x="2.5" y="8" width="19" height="8" rx="4" transform="rotate(-40 12 12)"/><path d="M9 8.5l6 7"/></svg>用藥</button>
+  <button data-go="bp"><svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.3a4.2 4.2 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/><path d="M6.5 12.5h3l1.5-2.5 2 5 1.5-2.5h3"/></svg>血壓</button>
+  <button data-go="diary"><svg viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5z"/><path d="M9 9h6M9 13h6M9 17h3"/></svg>日記</button>
+  <button data-go="family"><svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2.5 20c.5-4 3-6 5.5-6s5 2 5.5 6M14 20c.3-3 1.6-4.6 3-4.6s3 1.6 3.4 4.6"/></svg>家人</button>
+</nav>
+
+<style>
+.ov{position:absolute;inset:0;background:var(--bg);z-index:5;display:none;flex-direction:column}
+.ov.on{display:flex;animation:fade .2s ease}
+.ovH{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px}
+.ovH h2{font-size:1.2rem}
+.ovB{flex:1;overflow-y:auto;padding:0 16px 24px}
+.close{min-width:48px;font-size:1.4rem;background:var(--soft)}
+.mid{background:var(--bad);color:#fff}
+.mid .close{background:rgba(255,255,255,.2);color:#fff}
+.idTop{background:var(--bad);color:#fff;padding:4px 16px 20px}
+.idTop b{font-size:1.8rem;display:block}
+.row{padding:12px 0;border-bottom:1px solid var(--line)}
+.row dt{font-size:.8rem;color:var(--mute)}
+.row dd{margin:2px 0 0;font-weight:700;font-size:1.05rem}
+.row dd.al{color:var(--bad)}
+.rep table{width:100%;border-collapse:collapse;font-size:.85rem}
+.rep th,.rep td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.rep th:first-child,.rep td:first-child{text-align:left}
+.fsg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.fsg button{border:1.5px solid var(--line);font-weight:700}
+.fsg button[aria-pressed=true]{background:var(--pri);color:#fff;border-color:var(--pri)}
+</style>
+
+<div class="ov" id="ovId" role="dialog" aria-modal="true" aria-label="緊急醫療卡">
+  <div class="ovH mid"><h2>緊急醫療卡</h2><button class="close" data-close aria-label="關閉">×</button></div>
+  <div class="idTop" id="idTop"></div>
+  <div class="ovB"><dl id="idBody" style="margin:0"></dl>
+    <button class="btn2" id="idEdit" style="width:100%;margin-top:14px">編輯醫療卡</button>
+    <p class="mute">緊急時，請旁人打開這一頁；也可以直接撥打 119。</p>
+  </div>
+</div>
+
+<div class="ov" id="ovRep" role="dialog" aria-modal="true" aria-label="就醫報告">
+  <div class="ovH"><h2>血壓就醫報告</h2><button class="close" data-close aria-label="關閉">×</button></div>
+  <div class="ovB rep" id="repBody"></div>
+</div>
+
+<div class="ov" id="ovSet" role="dialog" aria-modal="true" aria-label="設定">
+  <div class="ovH"><h2>設定</h2><button class="close" data-close aria-label="關閉">×</button></div>
+  <div class="ovB">
+    <label>字體大小</label>
+    <div class="fsg" id="fsg"><button data-fs="18">標準</button><button data-fs="21">大</button><button data-fs="24">特大</button></div>
+    <div class="card soft" style="margin-top:20px">
+      <h2>測試用</h2>
+      <p class="mute" style="margin:0 0 10px">每位測試者開始前，把資料恢復成一開始的樣子。</p>
+      <button class="btn" id="reset" style="background:var(--bad)">重設成示範資料</button>
+    </div>
+    <p class="mute">資料只存在這支手機的瀏覽器中，不會上傳。本 App 為課程原型，不提供醫療診斷。</p>
+  </div>
+</div>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const dk=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const dayAgo=n=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-n);return d};
+const TODAY=dk(new Date());
+const md=k=>{const [y,m,d]=k.split('-');return `${+m}/${+d}`};
+const nowHM=()=>{const d=new Date();return `${pad(d.getHours())}:${pad(d.getMinutes())}`};
+const KEY='anban-v2';
+
+const COLORS=['#2346d8','#ff7a45','#1f8a4c','#8b5cf6','#c27c00','#0e7490'];
+function demo(){
+  const meds=[
+    {id:1,name:'脈優錠 5mg（降血壓）',dose:1,when:'飯後',times:['08:00','20:00'],stock:24,color:COLORS[0]},
+    {id:2,name:'庫魯化錠 500mg（降血糖）',dose:1,when:'飯後',times:['08:00','12:30','18:30'],stock:5,color:COLORS[1]},
+    {id:3,name:'阿斯匹靈 100mg',dose:1,when:'飯後',times:['12:30'],stock:40,color:COLORS[2]}];
+  const log={},bp=[];
+  const base=[[132,84,128,82],[138,86,134,85],[129,80,131,82],[142,90,139,88],[135,85,130,83],[128,79,133,84]];
+  for(let i=6;i>=1;i--){
+    const k=dk(dayAgo(i));log[k]={};
+    meds.forEach(m=>m.times.forEach(t=>{log[k][m.id+'@'+t]='taken'}));
+    const b=base[6-i],j=(i%3)-1;
+    bp.push({date:k,slot:'am',r:[[b[0]+j,b[1],70+i],[b[2]+j,b[3],68+i]],at:+dayAgo(i)-4*36e5});
+    if(i!==3)bp.push({date:k,slot:'pm',r:[[b[0]-4,b[1]-3,66],[b[2]-3,b[3]-2,65]],at:+dayAgo(i)+9*36e5});
+  }
+  log[dk(dayAgo(1))]['1@20:00']='missed';
+  log[dk(dayAgo(4))]['2@12:30']='skipped';
+  const diary={};
+  [4,3,5,4,2,4].forEach((m,i)=>diary[dk(dayAgo(6-i))]={mood:m,sym:i===4?['頭暈']:[],water:5+(i%3)});
+  return {v:3,nextId:4,meds,log,bp,diary,snooze:{},fs:18,
+    card:{born:'1954 年',contact:'尚未填寫，請按下方「編輯醫療卡」',blood:'A 型',cond:'高血壓、第二型糖尿病',allergy:'盤尼西林（Penicillin）',hosp:'臺北市立聯合醫院 仁愛院區'},
+    ppl:[{who:'長照專線',rel:'衛福部',num:'1966',c:'#c27c00'},{who:'緊急救護',rel:'消防局',num:'119',c:'#d2322d'}]};
+}
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||S.v!==3)S=demo();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+/* ---------- 分級 ---------- */
+const LV=[
+  {k:'crit',t:'危險高血壓',c:'#d2322d',bg:'#fde8e7',tip:'請先坐下休息 5 分鐘再量。若有胸痛、劇烈頭痛、手腳無力或說話不清，請立即撥 119。',f:(s,d)=>s>=180||d>=120},
+  {k:'s2',t:'第二期高血壓',c:'#e0552d',bg:'#fdeee6',tip:'明顯偏高，請按時吃藥，並在下次回診時把報告給醫師看。',f:(s,d)=>s>=140||d>=90},
+  {k:'s1',t:'第一期高血壓',c:'#c27c00',bg:'#fdf3dc',tip:'超過 130/80，建議少鹽、規律走路，持續每天早晚量測。',f:(s,d)=>s>=130||d>=80},
+  {k:'el',t:'血壓偏高',c:'#8a7a00',bg:'#f7f4d6',tip:'略高於理想值，保持好習慣，繼續觀察。',f:(s,d)=>s>=120},
+  {k:'low',t:'血壓偏低',c:'#1d6fb8',bg:'#e3effb',tip:'若頭暈、眼前發黑，請先坐下或躺下休息，並告訴家人。',f:(s,d)=>s<90||d<60},
+  {k:'ok',t:'正常',c:'#1f8a4c',bg:'#e2f4ea',tip:'很好！繼續保持。',f:()=>true}];
+const level=(s,d)=>LV.find(l=>l.f(s,d));
+const avg=r=>{const n=r.length;return [0,1,2].map(i=>{const v=r.map(x=>x[i]).filter(Boolean);return v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length):null})};
+$('#scale').innerHTML=[LV[5],LV[3],LV[2],LV[1],LV[0],LV[4]].map((l,i)=>`<div><span class="tag" style="background:${l.bg};color:${l.c}">● ${l.t}</span><span>${['120/80 以下','收縮壓 120–129','130–139 或 80–89','140/90 以上','180/120 以上','90/60 以下'][i]}</span></div>`).join('');
+
+/* ---------- 今日 ---------- */
+const doses=k=>{const out=[];S.meds.forEach(m=>m.times.forEach(t=>out.push({m,t,key:m.id+'@'+t})));return out.sort((a,b)=>a.t.localeCompare(b.t))};
+const dayLog=k=>S.log[k]||(S.log[k]={});
+const bpOf=(k,slot)=>S.bp.find(b=>b.date===k&&b.slot===slot);
+function adherence(){
+  let tot=0,ok=0;
+  for(let i=1;i<=7;i++){const k=dk(dayAgo(i)),l=S.log[k];if(!l)continue;Object.values(l).forEach(v=>{tot++;if(v==='taken')ok++})}
+  return tot?Math.round(ok/tot*100):null;
+}
+function weekAvg(){
+  const since=dk(dayAgo(6));const rs=S.bp.filter(b=>b.date>=since).map(b=>avg(b.r));
+  if(!rs.length)return null;return avg(rs);
+}
+function drawToday(){
+  const h=new Date().getHours();
+  $('#greet').textContent=h<11?'早安':h<14?'午安':h<18?'午安':'晚安';
+  const L=dayLog(TODAY),ds=doses();
+  const items=[
+    {t:'07:30',type:'bp',slot:'am',done:!!bpOf(TODAY,'am')},
+    ...ds.map(x=>({t:x.t,type:'med',x,st:L[x.key]})),
+    {t:'21:00',type:'bp',slot:'pm',done:!!bpOf(TODAY,'pm')}].sort((a,b)=>a.t.localeCompare(b.t));
+  const done=items.filter(i=>i.type==='bp'?i.done:i.st==='taken'||i.st==='skipped').length;
+  const pct=items.length?done/items.length:0,C=2*Math.PI*46;
+  $('#ring').innerHTML=`<svg viewBox="0 0 112 112"><circle cx="56" cy="56" r="46" stroke="var(--line)" stroke-width="12" fill="none"/><circle cx="56" cy="56" r="46" stroke="#2346d8" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="${C*pct} ${C}"/></svg><div class="c"><div><b class="num">${done}/${items.length}</b><div class="mute">今日完成</div></div></div>`;
+  const next=items.find(i=>i.type==='bp'?!i.done:!i.st);
+  $('#greetSub').textContent=next?`下一件事：${next.t} ${next.type==='bp'?(next.slot==='am'?'量早上血壓':'量晚上血壓'):next.x.m.name.replace(/（.*）/,'')}`:'今天的事都完成了，辛苦了！';
+  const a=adherence(),w=weekAvg();
+  $('#kAdh').textContent=a==null?'—':a+'%';
+  $('#kBp').textContent=w?`${w[0]}/${w[1]}`:'—';
+  $('#tlCount').textContent=`共 ${items.length} 項`;
+  $('#timeline').innerHTML=items.map(i=>{
+    if(i.type==='bp'){const r=bpOf(TODAY,i.slot);const a2=r&&avg(r.r),l=a2&&level(a2[0],a2[1]);
+      return `<li><span class="t num">${i.t}</span><div><div class="n">量血壓（${i.slot==='am'?'早上起床後':'晚上睡覺前'}）</div><div class="d">722 原則：量兩遍取平均</div>
+      ${r?`<div class="state"><span class="tag" style="background:${l.bg};color:${l.c}">✓ ${a2[0]}/${a2[1]} ${l.t}</span></div>`:`<div class="acts"><button class="go" data-bp="${i.slot}">去量血壓</button></div>`}</div></li>`}
+    const {m,t,key}=i.x,st=i.st,sn=S.snooze[TODAY+key];
+    return `<li><span class="t num">${t}</span><div><div class="n">${esc(m.name)}</div><div class="d">${m.dose===0.5?'半':m.dose} 顆・${esc(m.when)}${sn&&!st?`・已延後到 ${sn}`:''}</div>
+      ${st?`<div class="state"><span class="tag" style="background:${st==='taken'?'#e2f4ea':'#eef0f5'};color:${st==='taken'?'#1f8a4c':'#5a6178'}">${st==='taken'?'✓ 已服用':'略過'}</span><button class="undo" data-undo="${key}">取消</button></div>`
+      :`<div class="acts"><button class="go" data-take="${key}">已服用</button><button class="later" data-later="${key}">晚點提醒</button><button class="later" data-skip="${key}">略過</button></div>`}</div></li>`}).join('');
+}
+$('#timeline').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const L=dayLog(TODAY);
+  if(b.dataset.take){const k=b.dataset.take;L[k]='taken';const m=S.meds.find(x=>x.id===+k.split('@')[0]);if(m)m.stock=Math.max(0,m.stock-m.dose)}
+  if(b.dataset.skip)L[b.dataset.skip]='skipped';
+  if(b.dataset.later){const d=new Date(Date.now()+30*6e4);S.snooze[TODAY+b.dataset.later]=`${pad(d.getHours())}:${pad(d.getMinutes())}`}
+  if(b.dataset.undo){const k=b.dataset.undo;if(L[k]==='taken'){const m=S.meds.find(x=>x.id===+k.split('@')[0]);if(m)m.stock+=m.dose}delete L[k]}
+  if(b.dataset.bp){setSlot(b.dataset.bp);go('bp');return}
+  save();renderAll();
+});
+
+/* ---------- 用藥 ---------- */
+const PILL=c=>`<svg viewBox="0 0 24 24"><rect x="3" y="8.5" width="18" height="7" rx="3.5" transform="rotate(-35 12 12)" fill="${c}"/><path d="M9.3 8.2l5.4 7.6" stroke="#fff" stroke-width="1.6"/></svg>`;
+let pendingDel=null,editId=null;
+function drawMeds(){
+  $('#medList').innerHTML=S.meds.length?S.meds.map(m=>{
+    const perDay=m.times.length*m.dose,days=perDay?Math.floor(m.stock/perDay):0,low=days<7;
+    return `<div class="med"><div class="medTop"><span class="pill" style="background:${m.color}22">${PILL(m.color)}</span><div style="flex:1"><div class="n">${esc(m.name)}</div>
+      <div class="chips">${m.times.map(t=>`<span class="chip num">${t}</span>`).join('')}<span class="chip">${m.dose===0.5?'半':m.dose} 顆・${esc(m.when)}</span></div></div></div>
+      <div class="stock"><div class="stockRow"><span>剩 <b class="num">${m.stock}</b> 顆・約可吃 <b class="num">${days}</b> 天</span>${low?'<span class="tag" style="background:#fdeee6;color:#e0552d">⚠ 快吃完了，請回診領藥</span>':''}</div>
+      <div class="bar"><i style="width:${Math.min(100,days/30*100)}%;background:${low?'#e0552d':'#1f8a4c'}"></i></div></div>
+      <div class="medBtns"><button class="btn2" data-refill="${m.id}">已領藥 +28 顆</button><button class="x" data-edit="${m.id}">編輯</button><button class="x" data-del="${m.id}">${pendingDel===m.id?'確定刪除？':'刪除'}</button></div></div>`}).join(''):'<p class="mute">還沒有藥物，請在下方新增。</p>';
+}
+$('#medList').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.refill){const m=S.meds.find(x=>x.id===+b.dataset.refill);m.stock+=28}
+  if(b.dataset.del){const id=+b.dataset.del;if(pendingDel!==id){pendingDel=id;drawMeds();return}S.meds=S.meds.filter(x=>x.id!==id);pendingDel=null}
+  if(b.dataset.edit){const m=S.meds.find(x=>x.id===+b.dataset.edit);editId=m.id;$('#mfTitle').textContent='編輯藥物';$('#fName').value=m.name;$('#fDose').value=String(m.dose);$('#fWhen').value=m.when;$('#fStock').value=m.stock;selTimes=new Set(m.times);drawTimes();$('#fName').scrollIntoView({behavior:'smooth',block:'center'});return}
+  save();renderAll();
+});
+const TIMES=['07:00','08:00','12:00','12:30','18:00','18:30','20:00','21:00','22:00'];
+let selTimes=new Set(['21:00']);
+const drawTimes=()=>{$('#fTimes').innerHTML=TIMES.map(t=>`<button type="button" class="num" data-t="${t}" aria-pressed="${selTimes.has(t)}">${t}</button>`).join('')};
+$('#fTimes').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;const t=b.dataset.t;selTimes.has(t)?selTimes.delete(t):selTimes.add(t);drawTimes()});
+$('#medForm').addEventListener('submit',e=>{
+  e.preventDefault();const name=$('#fName').value.trim();
+  if(!name)return;
+  if(!selTimes.size){$('#medMsg').textContent='請至少選一個服藥時間。';$('#medMsg').classList.add('on');return}
+  const data={name,dose:+$('#fDose').value,when:$('#fWhen').value,times:[...selTimes].sort(),stock:Math.max(0,+$('#fStock').value||0)};
+  if(editId){Object.assign(S.meds.find(x=>x.id===editId),data)}
+  else S.meds.push({id:S.nextId++,color:COLORS[(S.nextId)%COLORS.length],...data});
+  $('#medMsg').textContent=`${editId?'已更新':'已加入'}：${name}，每天 ${data.times.join('、')} ${data.when}。今天的清單已同步。`;$('#medMsg').classList.add('on');
+  editId=null;$('#mfTitle').textContent='新增藥物';$('#medForm').reset();$('#fStock').value=30;selTimes=new Set(['21:00']);drawTimes();
+  save();renderAll();
+});
+
+/* ---------- 血壓 ---------- */
+let slot=new Date().getHours()<15?'am':'pm';
+function setSlot(s){slot=s;$('#slotAm').setAttribute('aria-pressed',s==='am');$('#slotPm').setAttribute('aria-pressed',s==='pm')}
+$('#slotAm').onclick=()=>setSlot('am');$('#slotPm').onclick=()=>setSlot('pm');
+setSlot(slot);
+$('#bpForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const v=id=>+$('#'+id).value||null;
+  const r=[[v('s1'),v('d1'),v('p1')]];
+  if(v('s2')&&v('d2'))r.push([v('s2'),v('d2'),v('p2')]);
+  if(!r[0][0]||!r[0][1])return;
+  S.bp=S.bp.filter(b=>!(b.date===TODAY&&b.slot===slot));
+  S.bp.push({date:TODAY,slot,r,at:Date.now()});save();
+  const a=avg(r),l=level(a[0],a[1]),el=$('#bpRes');
+  el.style.borderColor=l.c;el.style.background=l.bg;el.style.color='#121624';
+  el.innerHTML=`<div class="mute" style="color:#3b4157">${slot==='am'?'早上':'晚上'}・${r.length} 次平均</div><div class="big num">${a[0]}/${a[1]}${a[2]?` <span style="font-size:1rem;font-weight:500">心跳 ${a[2]}</span>`:''}</div>
+    <div style="margin:6px 0"><span class="tag" style="background:#fff;color:${l.c};font-size:.95rem">● ${l.t}</span></div><div>${l.tip}</div>`;
+  el.classList.add('on');$('#bpForm').reset();renderAll();
+});
+function draw722(){
+  const days=[...Array(7)].map((_,i)=>dk(dayAgo(6-i)));
+  let n=0;
+  const cell=(k,s)=>{const y=!!bpOf(k,s);if(y)n++;return `<span class="dot${y?' y':''}" title="${md(k)} ${s==='am'?'早':'晚'}${y?' 已量':' 未量'}"></span>`};
+  const rows=`<span></span>${days.map(k=>`<span class="num">${k===TODAY?'今天':md(k)}</span>`).join('')}<span>早上</span>${days.map(k=>cell(k,'am')).join('')}<span>晚上</span>${days.map(k=>cell(k,'pm')).join('')}`;
+  $('#dots').innerHTML=rows;$('#d722').textContent=`已量 ${n}/14 次`;
+}
+const chartEl=$('#chart');
+function series(){
+  return [...Array(7)].map((_,i)=>{const k=dk(dayAgo(6-i));const rs=S.bp.filter(b=>b.date===k).map(b=>avg(b.r));return {k,a:rs.length?avg(rs):null}});
+}
+function drawChart(){
+  const W=chartEl.clientWidth,H=chartEl.clientHeight;if(!W)return;
+  const sr=series(),L=34,R=10,T=12,B=26,lo=60,hi=170;
+  const x=i=>L+(W-L-R)*i/6,y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
+  let g='';
+  [80,100,120,140,160].forEach(v=>g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${v}</text>`);
+  [130,80].forEach(v=>g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#d2322d" stroke-dasharray="4 3" stroke-width="1.5"/>`);
+  const line=(idx,col)=>{let p='',dots='';sr.forEach((s,i)=>{if(!s.a)return;p+=(p?'L':'M')+x(i)+','+y(s.a[idx]);dots+=`<circle cx="${x(i)}" cy="${y(s.a[idx])}" r="4.5" fill="${col}" stroke="var(--bg)" stroke-width="2"/>`});return `<path d="${p}" fill="none" stroke="${col}" stroke-width="3" stroke-linejoin="round"/>${dots}`};
+  sr.forEach((s,i)=>{if(W<360&&i%2&&i!==6)return;g+=`<text x="${x(i)}" y="${H-6}" text-anchor="middle" font-size="11" fill="var(--mute)">${s.k===TODAY?'今天':md(s.k)}</text>`});
+  const last=[...sr].reverse().find(s=>s.a);
+  if(last){const i=sr.indexOf(last);g+=`<text x="${Math.min(x(i),W-R-4)}" y="${y(last.a[0])-10}" text-anchor="end" font-size="12" font-weight="700" fill="#2346d8">${last.a[0]}/${last.a[1]}</text>`}
+  chartEl.innerHTML=g+line(1,'#ff7a45')+line(0,'#2346d8');
+}
+const ro=new ResizeObserver(drawChart);ro.observe(chartEl);
+$('#repBtn').onclick=()=>{
+  const sr=series(),w=weekAvg(),wl=w&&level(w[0],w[1]);
+  const amR=S.bp.filter(b=>b.date>=dk(dayAgo(6))&&b.slot==='am').map(b=>avg(b.r)),pmR=S.bp.filter(b=>b.date>=dk(dayAgo(6))&&b.slot==='pm').map(b=>avg(b.r));
+  const am=amR.length&&avg(amR),pm=pmR.length&&avg(pmR);
+  const rows=sr.map(s=>{const a=bpOf(s.k,'am'),p=bpOf(s.k,'pm');const f=b=>b?avg(b.r).slice(0,2).join('/'):'—';return `<tr><td>${md(s.k)}</td><td class="num">${f(a)}</td><td class="num">${f(p)}</td></tr>`}).join('');
+  const missed=[];for(let i=1;i<=7;i++){const k=dk(dayAgo(i)),l=S.log[k]||{};Object.entries(l).forEach(([key,v])=>{if(v!=='taken'){const m=S.meds.find(x=>x.id===+key.split('@')[0]);missed.push(`${md(k)} ${key.split('@')[1]} ${m?m.name.replace(/（.*）/,''):''}（${v==='missed'?'忘記':'略過'}）`)}})}
+  $('#repBody').innerHTML=`<p class="mute" style="margin-top:0">${md(dk(dayAgo(6)))}–${md(TODAY)}・居家血壓（722 原則）</p>
+    <div class="card soft"><div class="mute">7 天平均</div><div class="num" style="font-size:2rem;font-weight:800">${w?`${w[0]}/${w[1]}`:'—'}</div>${wl?`<span class="tag" style="background:${wl.bg};color:${wl.c}">● ${wl.t}</span>`:''}
+    <p style="margin:8px 0 0">早上平均 <b class="num">${am?am.slice(0,2).join('/'):'—'}</b>　晚上平均 <b class="num">${pm?pm.slice(0,2).join('/'):'—'}</b></p></div>
+    <table><thead><tr><th>日期</th><th>早上</th><th>晚上</th></tr></thead><tbody>${rows}</tbody></table>
+    <h3 style="font-size:1rem;margin:16px 0 6px">服藥情形</h3><p style="margin:0">近 7 天服藥率 <b class="num">${adherence()??'—'}%</b></p>
+    <p class="mute" style="margin:4px 0 0">${missed.length?'未服用：'+missed.map(esc).join('；'):'沒有漏吃紀錄'}</p>
+    <h3 style="font-size:1rem;margin:16px 0 6px">目前用藥</h3><p style="margin:0">${S.meds.map(m=>esc(m.name)+' '+m.times.join('、')).join('<br>')}</p>
+    <button class="btn" id="repCopy" style="margin-top:16px">複製報告文字</button><p class="mute" id="repTip"></p>`;
+  openOv('ovRep');
+  $('#repCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#repBody').innerText.replace('複製報告文字','').trim());$('#repTip').textContent='已複製，可以貼到 LINE 或給醫師看。'}catch(e){$('#repTip').textContent='無法自動複製，請直接把這個畫面給醫師看。'}};
+};
+
+/* ---------- 日記 ---------- */
+const MOOD=[[1,'很差','#d2322d','M8 17c1.2-2 2.6-3 4-3s2.8 1 4 3'],[2,'不太好','#e0552d','M8 16c1.2-1 2.6-1.5 4-1.5s2.8.5 4 1.5'],[3,'普通','#c27c00','M8 15h8'],[4,'不錯','#4f9b5f','M8 14c1.2 1.2 2.6 1.8 4 1.8s2.8-.6 4-1.8'],[5,'很好','#1f8a4c','M8 13.5c1.2 2 2.6 3 4 3s2.8-1 4-3']];
+const SYM=['頭暈','頭痛','胸悶','心悸','睡不好','腳水腫','沒胃口','關節痛'];
+const dia=()=>S.diary[TODAY]||(S.diary[TODAY]={mood:0,sym:[],water:0});
+function drawDiary(){
+  const D=S.diary[TODAY]||{mood:0,sym:[],water:0};
+  $('#moods').innerHTML=MOOD.map(([v,t,c,p])=>`<button class="mood" data-mood="${v}" aria-pressed="${D.mood===v}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="${c}"/><circle cx="9" cy="10" r="1.2" fill="#fff"/><circle cx="15" cy="10" r="1.2" fill="#fff"/><path d="${p}" stroke="#fff" stroke-width="1.7" fill="none" stroke-linecap="round"/></svg>${t}</button>`).join('');
+  $('#syms').innerHTML=SYM.map(s=>`<button data-sym="${s}" aria-pressed="${D.sym.includes(s)}">${s}</button>`).join('');
+  const red=D.sym.some(s=>['胸悶','心悸'].includes(s));
+  $('#symTip').textContent=red?'胸悶或心悸持續不退，請聯絡家人或撥 119；症狀會出現在給家人的提醒中。':D.sym.length?'已記錄，回診時可以告訴醫師。':'都沒有就不用按。';
+  $('#symTip').style.color=red?'#d2322d':'';
+  $('#wNum').textContent=D.water;$('#wBar').style.width=Math.min(100,D.water/8*100)+'%';
+  $('#week').innerHTML=[...Array(7)].map((_,i)=>{const k=dk(dayAgo(6-i)),d=S.diary[k],m=d&&d.mood&&MOOD[d.mood-1];return `<div><span style="background:${m?m[2]:'var(--line)'}" title="${m?m[1]:'未記錄'}"></span>${k===TODAY?'今天':md(k)}<br>${m?m[1]:'—'}</div>`}).join('');
+}
+$('#moods').addEventListener('click',e=>{const b=e.target.closest('[data-mood]');if(!b)return;dia().mood=+b.dataset.mood;save();renderAll()});
+$('#syms').addEventListener('click',e=>{const b=e.target.closest('[data-sym]');if(!b)return;const D=dia(),s=b.dataset.sym,i=D.sym.indexOf(s);i<0?D.sym.push(s):D.sym.splice(i,1);save();renderAll()});
+$('#wPlus').onclick=()=>{dia().water++;save();drawDiary()};
+$('#wMinus').onclick=()=>{const D=dia();D.water=Math.max(0,D.water-1);save();drawDiary()};
+
+/* ---------- 家人 ---------- */
+function alerts(){
+  const out=[];
+  for(let i=0;i<=6;i++){const k=dk(dayAgo(i)),l=S.log[k]||{};
+    Object.entries(l).forEach(([key,v])=>{if(v==='missed'){const m=S.meds.find(x=>x.id===+key.split('@')[0]);out.push(['#e0552d',`${i?md(k):'今天'} ${key.split('@')[1]} 的「${m?m.name.replace(/（.*）/,''):'藥'}」沒有服用`])}});
+    S.bp.filter(b=>b.date===k).forEach(b=>{const a=avg(b.r),l2=level(a[0],a[1]);if(['s2','crit','low'].includes(l2.k))out.push([l2.c,`${i?md(k):'今天'}${b.slot==='am'?'早上':'晚上'}血壓 ${a[0]}/${a[1]}（${l2.t}）`])});
+    const d=S.diary[k];if(d&&d.sym&&d.sym.length)out.push(['#8b5cf6',`${i?md(k):'今天'}記錄身體不舒服：${d.sym.join('、')}`]);
+  }
+  S.meds.forEach(m=>{const pd=m.times.length*m.dose;if(pd&&m.stock/pd<7)out.push(['#c27c00',`「${m.name.replace(/（.*）/,'')}」只剩約 ${Math.floor(m.stock/pd)} 天份，需要陪同回診領藥`])});
+  return out;
+}
+function drawFamily(){
+  const a=alerts();
+  $('#alerts').innerHTML=a.length?a.map(([c,t])=>`<div class="alert"><i style="background:${c}"></i><span>${esc(t)}</span></div>`).join(''):'<p class="mute" style="margin:0">一切正常，沒有需要家人注意的事。</p>';
+  $('#ppl').innerHTML=S.ppl.map(p=>`<div class="p"><span class="av" style="background:${p.c}">${esc(p.who.slice(-1))}</span><div><b>${esc(p.who)}</b> <span class="mute">${esc(p.rel)}</span><div class="ph num">${esc(p.num)}</div></div><a href="tel:${esc(p.num.replace(/-/g,''))}">撥打</a></div>`).join('');
+}
+$('#mkMsg').onclick=()=>{
+  const L=dayLog(TODAY),ds=doses(),tk=ds.filter(x=>L[x.key]==='taken').length;
+  const am=bpOf(TODAY,'am'),pm=bpOf(TODAY,'pm'),D=S.diary[TODAY];
+  const f=b=>{const a=avg(b.r);return `${a[0]}/${a[1]}（${level(a[0],a[1]).t}）`};
+  const t=`【安伴 報平安】${md(TODAY)}\n💊 吃藥：${tk}/${ds.length} 次\n🩺 血壓：${am?'早 '+f(am):'早上還沒量'}${pm?'，晚 '+f(pm):''}\n😊 心情：${D&&D.mood?MOOD[D.mood-1][1]:'未記錄'}${D&&D.sym&&D.sym.length?'\n⚠ 不舒服：'+D.sym.join('、'):''}\n💧 喝水：${D?D.water:0} 杯\n我很好，放心！`;
+  $('#out').textContent=t;$('#out').hidden=false;$('#cpMsg').hidden=false;$('#cpTip').textContent='';
+};
+$('#cpMsg').onclick=async()=>{try{await navigator.clipboard.writeText($('#out').textContent);$('#cpTip').textContent='已複製！打開 LINE 貼給家人就完成了。'}catch(e){$('#cpTip').textContent='無法自動複製，請長按上方文字選取後複製。'}};
+
+/* ---------- 醫療卡 ---------- */
+let idEditing=false;
+const FIELDS=[['blood','血型'],['cond','慢性病'],['allergy','藥物過敏'],['hosp','常去醫院'],['contact','緊急聯絡電話']];
+function drawId(){
+  const c=S.card;
+  $('#idTop').innerHTML=`<b>緊急醫療資訊</b>${esc(c.born)}出生`;
+  const meds=S.meds.map(m=>esc(m.name)).join('<br>')||'無';
+  $('#idBody').innerHTML=FIELDS.map(([k,t])=>`<div class="row"><dt>${t}</dt><dd class="${k==='allergy'?'al':''}">${idEditing?`<input data-f="${k}" value="${esc(c[k])}" aria-label="${t}">`:esc(c[k])}</dd></div>`).join('')+
+    `<div class="row"><dt>目前用藥（自動帶入）</dt><dd>${meds}</dd></div><div class="row"><dt>緊急救護</dt><dd class="num">119</dd></div>`;
+  $('#idEdit').textContent=idEditing?'儲存醫療卡':'編輯醫療卡';
+}
+$('#idEdit').onclick=()=>{if(idEditing){$$('#idBody [data-f]').forEach(i=>S.card[i.dataset.f]=i.value.trim());save()}idEditing=!idEditing;drawId()};
+
+/* ---------- 導覽與面板 ---------- */
+let lastFocus=null;
+function openOv(id){lastFocus=document.activeElement;if(id==='ovId'){idEditing=false;drawId()}$('#'+id).classList.add('on');$('#'+id+' .close').focus()}
+function closeOv(){$$('.ov.on').forEach(o=>o.classList.remove('on'));if(lastFocus)lastFocus.focus()}
+$$('[data-close]').forEach(b=>b.onclick=closeOv);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeOv()});
+$('#sosBtn').onclick=()=>openOv('ovId');
+$('#setBtn').onclick=()=>{drawFs();openOv('ovSet')};
+const drawFs=()=>$$('#fsg button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.fs===S.fs));
+$('#fsg').addEventListener('click',e=>{const b=e.target.closest('[data-fs]');if(!b)return;S.fs=+b.dataset.fs;applyFs();drawFs();save()});
+const applyFs=()=>document.documentElement.style.setProperty('--fs',S.fs+'px');
+let resetArm=false;
+$('#reset').onclick=()=>{if(!resetArm){resetArm=true;$('#reset').textContent='再按一次確定重設';return}
+  S=demo();save();resetArm=false;$('#reset').textContent='已重設 ✓';applyFs();drawFs();
+  $('#bpRes').classList.remove('on');$('#medMsg').classList.remove('on');$('#out').hidden=true;$('#cpMsg').hidden=true;setSlot(new Date().getHours()<15?'am':'pm');
+  renderAll();setTimeout(()=>{$('#reset').textContent='重設成示範資料'},2500)};
+const VIEWS=['today','meds','bp','diary','family'];
+function go(v){
+  if(!VIEWS.includes(v))v='today';
+  $$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
+  $$('nav.tabs button').forEach(b=>b.dataset.go===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  $('#main').scrollTop=0;
+  if(location.hash!=='#'+v)history.replaceState(null,'','#'+v);
+  if(v==='bp')requestAnimationFrame(drawChart);
+}
+document.querySelector('nav.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go(b.dataset.go)});
+addEventListener('hashchange',()=>go(location.hash.slice(1)));
+
+const d0=new Date();$('#hdrDate').textContent=`${d0.getMonth()+1}月${d0.getDate()}日 星期${'日一二三四五六'[d0.getDay()]}`;
+function renderAll(){drawToday();drawMeds();draw722();drawChart();drawDiary();drawFamily()}
+applyFs();drawTimes();renderAll();
+if(location.hash)go(location.hash.slice(1));
+}
+</script>
+</body>
+</html>
